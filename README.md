@@ -101,4 +101,4 @@ Built with ❤️ by Abdalrahman Wael
 
 🎓 CS & AI Student, Cairo University
 
-🔗 LinkedIn
+🔗 LinkedIn:https://www.linkedin.com/in/abdalrahman-wael/
