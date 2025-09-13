@@ -1,87 +1,116 @@
+// src/controllers/LeaveController.js
 const Leave = require("../Models/Leave.js");
 
-class LeaveController {
-  // ==============================
-  // Admin: Get all leave requests
-  // ==============================
-  static async getAllLeaves(req, res) {
-    try {
-      const leaves = await Leave.getAll();
-      res.status(200).json({ success: true, data: leaves });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ success: false, message: "Failed to fetch leaves" });
-    }
+// =============================
+// Employee actions
+// =============================
+exports.getLeavesByEmployee = async (req, res) => {
+  try {
+    const leaves = await Leave.getByEmployee(req.user.employee_id);
+    res.json(leaves);
+  } catch (err) {
+    console.error("getLeavesByEmployee error:", err);
+    res.status(500).json({ error: "Server error" });
   }
+};
 
-  // ==============================
-  // Employee: Get own leaves
-  // ==============================
-  static async getLeavesByEmployee(req, res) {
-    try {
-      const employee_id = req.user.employee_id; // assumes user ID is in req.user
-      const leaves = await Leave.getByEmployeeId(employee_id);
-      res.status(200).json({ success: true, data: leaves });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ success: false, message: "Failed to fetch your leaves" });
+exports.getLeaveById = async (req, res) => {
+  try {
+    const { leave_id } = req.params;
+    const leave = await Leave.getById(leave_id);
+
+    if (!leave || leave.employee_id !== req.user.employee_id) {
+      return res.status(404).json({ message: "Leave not found" });
     }
+
+    res.json(leave);
+  } catch (err) {
+    console.error("getLeaveById error:", err);
+    res.status(500).json({ error: "Server error" });
   }
+};
 
-  // ==============================
-  // Create a leave request
-  // ==============================
-  static async createLeave(req, res) {
-    try {
-      const { start_date, end_date, reason } = req.body;
-      const employee_id = req.user.employee_id;
+exports.createLeave = async (req, res) => {
+  try {
+    const { leave_type, start_date, end_date, reason } = req.body;
+    await Leave.create({
+      employee_id: req.user.employee_id,
+      leave_type,
+      start_date,
+      end_date,
+      reason,
+    });
 
-      const leave = await Leave.create({ employee_id, start_date, end_date, reason });
-      res.status(201).json({ success: true, data: leave });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ success: false, message: "Failed to create leave request" });
+    res.status(201).json({ message: "Leave request created" });
+  } catch (err) {
+    console.error("createLeave error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
+exports.updateLeaveEmployee = async (req, res) => {
+  try {
+    const { leave_id } = req.params;
+    const { leave_type, start_date, end_date, reason } = req.body;
+
+    // Ensure employee owns this leave
+    const leave = await Leave.getById(leave_id);
+    if (!leave || leave.employee_id !== req.user.employee_id) {
+      return res.status(404).json({ message: "Leave not found" });
     }
+
+    await Leave.update(leave_id, { leave_type, start_date, end_date, reason });
+    res.json({ message: "Leave updated" });
+  } catch (err) {
+    console.error("updateLeaveEmployee error:", err);
+    res.status(500).json({ error: "Server error" });
   }
+};
 
-  // ==============================
-  // Update a leave request
-  // ==============================
-  static async updateLeave(req, res) {
-    try {
-      const { leave_id } = req.params;
-      const updates = req.body; // can contain status, reason, start_date, end_date, etc.
+exports.deleteLeave = async (req, res) => {
+  try {
+    const { leave_id } = req.params;
 
-      const result = await Leave.update(leave_id, updates);
-      if (result.affectedRows === 0) {
-        return res.status(404).json({ success: false, message: "Leave not found" });
-      }
-
-      res.status(200).json({ success: true, message: "Leave updated successfully" });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ success: false, message: "Failed to update leave" });
+    const leave = await Leave.getById(leave_id);
+    if (!leave || leave.employee_id !== req.user.employee_id) {
+      return res.status(404).json({ message: "Leave not found" });
     }
+
+    await Leave.delete(leave_id);
+    res.json({ message: "Leave deleted" });
+  } catch (err) {
+    console.error("deleteLeave error:", err);
+    res.status(500).json({ error: "Server error" });
   }
+};
 
-  // ==============================
-  // Delete a leave request
-  // ==============================
-  static async deleteLeave(req, res) {
-    try {
-      const { leave_id } = req.params;
+// =============================
+// Admin actions
+// =============================
+exports.getAllLeaves = async (req, res) => {
+  try {
+    const leaves = await Leave.getAll();
+    res.json(leaves);
+  } catch (err) {
+    console.error("getAllLeaves error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};
 
-      const result = await Leave.delete(leave_id);
-      if (result.affectedRows === 0) {
-        return res.status(404).json({ success: false, message: "Leave not found" });
-      }
+exports.updateLeaveAdmin = async (req, res) => {
+  try {
+    const { leave_id } = req.params;
+    const { status } = req.body;
 
-      res.status(200).json({ success: true, message: "Leave deleted successfully" });
-    } catch (error) {
-      console.error(error);
-      res.status(500).json({ success: false, message: "Failed to delete leave" });
+    const leave = await Leave.getById(leave_id);
+    if (!leave) {
+      return res.status(404).json({ message: "Leave not found" });
     }
-  }
-}
 
-module.exports = LeaveController;
+    await Leave.update(leave_id, { status });
+    res.json({ message: "Leave status updated by admin" });
+  } catch (err) {
+    console.error("updateLeaveAdmin error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+};

@@ -1,72 +1,56 @@
-// src/Routes/LeaveRoutes.js
+// src/Routes/leaveRoutes.js
 const express = require("express");
-const LeaveController = require("../controllers/LeaveController.js");
-const { authMiddleware, authorizeRoles } = require("../controllers/authcontroller.js");
-
 const router = express.Router();
+const LeaveController = require("../controllers/LeaveController.js");
+const AuthController = require("../controllers/authcontroller.js");
+console.log("LeaveController.getLeavesByEmployee:", LeaveController.getLeavesByEmployee);
+console.log("LeaveController.getLeaveById:", LeaveController.getLeaveById);
+console.log("LeaveController.createLeave:", LeaveController.createLeave);
+console.log("LeaveController.updateLeaveEmployee:", LeaveController.updateLeaveEmployee);
+console.log("LeaveController.deleteLeave:", LeaveController.deleteLeave);
+console.log("LeaveController.getAllLeaves:", LeaveController.getAllLeaves);
+console.log("LeaveController.updateLeaveAdmin:", LeaveController.updateLeaveAdmin);
+
+console.log("AuthController.authMiddleware:", AuthController.authMiddleware);
+console.log("AuthController.authorizeRoles:", AuthController.authorizeRoles);
+
 
 // ==============================
-// Employee routes (self only)
+// Employee routes (self-service)
 // ==============================
 
-// Get all leaves of the logged-in employee
+// Get all leaves for logged-in employee
 router.get(
-    "/self",
-    authMiddleware,
-    async (req, res, next) => {
-      // Force employee_id from JWT
-      req.params.employee_id = req.user.employee_id;
-      next();
-    },
-    LeaveController.getLeavesByEmployee
-  );
-  
-  // Create a leave request
-  router.post(
-    "/self",
-    authMiddleware,
-    async (req, res, next) => {
-      // Force employee_id from JWT
-      req.body.employee_id = req.user.employee_id;
-      next();
-    },
-    LeaveController.createLeave
-  );
+  "/self",
+  AuthController.authMiddleware,
+  LeaveController.getLeavesByEmployee
+);
+
+// Get a specific leave by ID (employee can only view own)
+router.get(
+  "/self/:leave_id",
+  AuthController.authMiddleware,
+  LeaveController.getLeaveById
+);
+
+// Create a leave request
+router.post(
+  "/self",
+  AuthController.authMiddleware,
+  LeaveController.createLeave
+);
 
 // Update own leave
 router.put(
   "/self/:leave_id",
-  authMiddleware,
-  async (req, res, next) => {
-    const employee_id = req.user.employee_id;
-    const { leave_id } = req.params;
-
-    // Check if leave belongs to the employee
-    const leave = await LeaveController.getLeavesByEmployee(req, res);
-    const leaveExists = leave.data.find(l => l.id == leave_id);
-    if (!leaveExists) {
-      return res.status(403).json({ success: false, message: "Forbidden: You can only update your own leaves" });
-    }
-    next();
-  },
-  LeaveController.updateLeave
+  AuthController.authMiddleware,
+  LeaveController.updateLeaveEmployee
 );
 
 // Delete own leave
 router.delete(
   "/self/:leave_id",
-  authMiddleware,
-  async (req, res, next) => {
-    const employee_id = req.user.employee_id;
-    const { leave_id } = req.params;
-
-    const leave = await LeaveController.getLeavesByEmployee(req, res);
-    const leaveExists = leave.data.find(l => l.id == leave_id);
-    if (!leaveExists) {
-      return res.status(403).json({ success: false, message: "Forbidden: You can only delete your own leaves" });
-    }
-    next();
-  },
+  AuthController.authMiddleware,
   LeaveController.deleteLeave
 );
 
@@ -74,28 +58,20 @@ router.delete(
 // Admin routes
 // ==============================
 
-// Get all leaves
+// Get all leaves (admin only)
 router.get(
   "/",
-  authMiddleware,
-  authorizeRoles("admin"),
+  AuthController.authMiddleware,
+  AuthController.authorizeRoles("admin"),
   LeaveController.getAllLeaves
 );
 
-// Update any leave (admin)
+// Update any leave (admin only)
 router.put(
-  "/:leave_id",
-  authMiddleware,
-  authorizeRoles("admin"),
-  LeaveController.updateLeave
-);
-
-// Delete any leave (admin)
-router.delete(
-  "/:leave_id",
-  authMiddleware,
-  authorizeRoles("admin"),
-  LeaveController.deleteLeave
+  "/admin/:leave_id",
+  AuthController.authMiddleware,
+  AuthController.authorizeRoles("admin"),
+  LeaveController.updateLeaveAdmin
 );
 
 module.exports = router;
